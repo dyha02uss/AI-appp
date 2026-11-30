@@ -1,0 +1,6 @@
+{
+  "name": "Смены",
+  "description": "Офлайн-календарь рабочих смен, конструктор графиков и учёт доходов",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

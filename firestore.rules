@@ -1,0 +1,218 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidShiftType(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.localId is int && data.localId >= 1 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.shortCode is string && data.shortCode.size() <= 10 &&
+             data.colorHex is int &&
+             data.startTimeMinutes is int && data.startTimeMinutes >= 0 && data.startTimeMinutes <= 1440 &&
+             data.endTimeMinutes is int && data.endTimeMinutes >= 0 && data.endTimeMinutes <= 1440 &&
+             data.durationHours is number && data.durationHours >= 0 && data.durationHours <= 24 &&
+             data.defaultPayRate is number && data.defaultPayRate >= 0 && data.defaultPayRate <= 10000000 &&
+             data.workingShift is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScheduleRule(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.localId is int && data.localId >= 1 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.startDateEpochDay is int && data.startDateEpochDay >= -100000 && data.startDateEpochDay <= 200000 &&
+             data.patternShiftTypeIdsCsv is string && data.patternShiftTypeIdsCsv.size() >= 1 && data.patternShiftTypeIdsCsv.size() <= 500 &&
+             data.localCreatedAt is int && data.localCreatedAt >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDayEntry(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.epochDay is int && data.epochDay >= -100000 && data.epochDay <= 200000 &&
+             (!('overrideShiftTypeId' in data) || (data.overrideShiftTypeId is int && data.overrideShiftTypeId >= 1)) &&
+             data.explicitlyNoShift is bool &&
+             (!('basePay' in data) || (data.basePay is number && data.basePay >= 0 && data.basePay <= 100000000)) &&
+             data.bonusPay is number && data.bonusPay >= 0 && data.bonusPay <= 100000000 &&
+             (!('actualHours' in data) || (data.actualHours is number && data.actualHours >= 0 && data.actualHours <= 24)) &&
+             data.note is string && data.note.size() <= 1000 &&
+             (!('additionalIncomesJson' in data) || (data.additionalIncomesJson is string && data.additionalIncomesJson.size() <= 4000)) &&
+             data.localUpdatedAt is int && data.localUpdatedAt >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.currencyCode is string && data.currencyCode in ['RUB', 'KZT', 'UAH', 'USD', 'EUR', 'TRY'] &&
+             data.themeKey is string && data.themeKey in ['SYSTEM', 'LIGHT', 'AMOLED_DARK'] &&
+             data.incomeModeKey is string && data.incomeModeKey in ['AUTO_FROM_SHIFT', 'MANUAL'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /shiftTypes/{shiftTypeId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(shiftTypeId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(shiftTypeId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'shortCode', 'colorHex',
+                           'startTimeMinutes', 'endTimeMinutes', 'durationHours',
+                           'defaultPayRate', 'workingShift', 'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'shortCode', 'colorHex',
+                           'startTimeMinutes', 'endTimeMinutes', 'durationHours',
+                           'defaultPayRate', 'workingShift', 'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidShiftType(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(shiftTypeId) &&
+                         isValidShiftType(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'shortCode', 'colorHex', 'startTimeMinutes',
+                           'endTimeMinutes', 'durationHours', 'defaultPayRate',
+                           'workingShift', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(shiftTypeId);
+      }
+
+      match /scheduleRules/{ruleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ruleId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'startDateEpochDay',
+                           'patternShiftTypeIdsCsv', 'localCreatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'startDateEpochDay',
+                           'patternShiftTypeIdsCsv', 'localCreatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidScheduleRule(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         isValidScheduleRule(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'startDateEpochDay', 'patternShiftTypeIdsCsv',
+                           'localCreatedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      match /dayEntries/{dayEntryId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(dayEntryId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(dayEntryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'epochDay', 'explicitlyNoShift',
+                           'bonusPay', 'note', 'localUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'epochDay', 'overrideShiftTypeId', 'explicitlyNoShift',
+                           'basePay', 'bonusPay', 'actualHours', 'note', 'additionalIncomesJson',
+                           'localUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDayEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(dayEntryId) &&
+                         isValidDayEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().epochDay == existing().epochDay &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'overrideShiftTypeId', 'explicitlyNoShift', 'basePay',
+                           'bonusPay', 'actualHours', 'note', 'additionalIncomesJson',
+                           'localUpdatedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(dayEntryId);
+      }
+
+      match /settings/{settingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(settingId) && settingId == 'preferences';
+
+        allow create: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         settingId == 'preferences' &&
+                         incoming().keys().hasAll([
+                           'userId', 'currencyCode', 'themeKey', 'incomeModeKey',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'currencyCode', 'themeKey', 'incomeModeKey',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPreferences(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         settingId == 'preferences' &&
+                         isValidPreferences(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'currencyCode', 'themeKey', 'incomeModeKey', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(settingId) && settingId == 'preferences';
+      }
+    }
+  }
+}

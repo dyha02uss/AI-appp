@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "ShiftType": {
+      "title": "ShiftType",
+      "description": "User-defined or default work shift template synchronized across devices",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "localId": {
+          "type": "integer",
+          "description": "Stable Room primary key for schedule pattern references"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the shift type (1-60 chars)"
+        },
+        "shortCode": {
+          "type": "string",
+          "description": "Internal abbreviated code (0-10 chars)"
+        },
+        "colorHex": {
+          "type": "integer",
+          "description": "ARGB color integer"
+        },
+        "startTimeMinutes": {
+          "type": "integer",
+          "description": "Shift start time in minutes from midnight (0-1440)"
+        },
+        "endTimeMinutes": {
+          "type": "integer",
+          "description": "Shift end time in minutes from midnight (0-1440)"
+        },
+        "durationHours": {
+          "type": "number",
+          "description": "Shift duration in hours (0-24)"
+        },
+        "defaultPayRate": {
+          "type": "number",
+          "description": "Default shift pay rate"
+        },
+        "workingShift": {
+          "type": "boolean",
+          "description": "Whether this shift counts as a working shift"
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display sort order"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "name",
+        "shortCode",
+        "colorHex",
+        "startTimeMinutes",
+        "endTimeMinutes",
+        "durationHours",
+        "defaultPayRate",
+        "workingShift",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScheduleRule": {
+      "title": "ScheduleRule",
+      "description": "Repeating shift pattern rule anchored at a start date",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "localId": {
+          "type": "integer",
+          "description": "Stable Room primary key"
+        },
+        "name": {
+          "type": "string",
+          "description": "Rule label (e.g., 2/2, 4/2)"
+        },
+        "startDateEpochDay": {
+          "type": "integer",
+          "description": "Cycle anchor date as LocalDate epoch day"
+        },
+        "patternShiftTypeIdsCsv": {
+          "type": "string",
+          "description": "Comma-separated list of shift type localIds"
+        },
+        "localCreatedAt": {
+          "type": "integer",
+          "description": "Original client creation epoch millis for deterministic tie-breaking"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "name",
+        "startDateEpochDay",
+        "patternShiftTypeIdsCsv",
+        "localCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DayEntry": {
+      "title": "DayEntry",
+      "description": "Per-day shift override, earnings, hours, and note record",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "epochDay": {
+          "type": "integer",
+          "description": "Target date as LocalDate epoch day"
+        },
+        "overrideShiftTypeId": {
+          "type": "integer",
+          "description": "Optional overridden shift type localId"
+        },
+        "explicitlyNoShift": {
+          "type": "boolean",
+          "description": "Whether shift was explicitly cleared for this day"
+        },
+        "basePay": {
+          "type": "number",
+          "description": "Optional manual base pay override"
+        },
+        "bonusPay": {
+          "type": "number",
+          "description": "Additional tips, overtime, or bonus pay"
+        },
+        "actualHours": {
+          "type": "number",
+          "description": "Optional actual hours worked"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional text note (up to 1000 chars)"
+        },
+        "additionalIncomesJson": {
+          "type": "string",
+          "description": "Optional JSON array of additional day income items (up to 4000 chars)"
+        },
+        "localUpdatedAt": {
+          "type": "integer",
+          "description": "Client update epoch millis for conflict resolution"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "epochDay",
+        "explicitlyNoShift",
+        "bonusPay",
+        "note",
+        "localUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Synchronized user app preferences (currency, theme, income mode)",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID"
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["RUB", "KZT", "UAH", "USD", "EUR", "TRY"]
+        },
+        "themeKey": {
+          "type": "string",
+          "enum": ["SYSTEM", "LIGHT", "AMOLED_DARK"]
+        },
+        "incomeModeKey": {
+          "type": "string",
+          "enum": ["AUTO_FROM_SHIFT", "MANUAL"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "currencyCode",
+        "themeKey",
+        "incomeModeKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/shiftTypes/{shiftTypeId}": {
+      "schema": { "$ref": "#/entities/ShiftType" },
+      "description": "User's custom and default shift types"
+    },
+    "/users/{userId}/scheduleRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/ScheduleRule" },
+      "description": "User's repeating shift schedule pattern rules"
+    },
+    "/users/{userId}/dayEntries/{dayEntryId}": {
+      "schema": { "$ref": "#/entities/DayEntry" },
+      "description": "User's per-day overrides, earnings, actual hours, and notes"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User's synchronized preferences document"
+    }
+  }
+}
